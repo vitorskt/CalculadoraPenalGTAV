@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for
+import os
 import re
 import datetime
 import requests
@@ -9,8 +10,8 @@ app = Flask(__name__)
 # -------------------------------------------------------------
 # A URL DO WEBHOOK DO DISCORD
 # -------------------------------------------------------------
-DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1430616333053198457/zuWcp2Ijo3fQGoO2P1Atem4Aj56u8Qj7RWq9VFKh_WIV0458-lzoXP8HGMEevCSQ6q7K"
-BOT_TOKEN = "MTQzMDYzMDEzMjU0ODM3MDUzMw.GLPe8W.uthDtI7LrAtUlD-koV-4H2GzAGdNxSPbSESVBU"
+DISCORD_WEBHOOK_URL = str(os.getenv("DISCORD_WEBHOOK_URL", None))
+BOT_TOKEN = str(os.getenv("BOT_TOKEN", None))
 GUILD_ID = "1430610783049355438"
 
 
