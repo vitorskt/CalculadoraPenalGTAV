@@ -14,7 +14,6 @@ DISCORD_WEBHOOK_URL = str(os.getenv("DISCORD_WEBHOOK_URL", None))
 BOT_TOKEN = str(os.getenv("BOT_TOKEN", None))
 GUILD_ID = "1430610783049355438"
 
-
 def get_crime_nome(crime_id):
     """
     Função auxiliar para encontrar o nome completo do crime
@@ -237,7 +236,7 @@ def index():
         # -------------------------------------------------------------
         
         if enviar_para_discord(dados_forms, resultado):
-            return redirect(url_for('sucesso_pagina')) 
+            return redirect(url_for('index')) 
         else:
             pass
     
