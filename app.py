@@ -14,6 +14,7 @@ DISCORD_WEBHOOK_URL = str(os.getenv("DISCORD_WEBHOOK_URL", None))
 BOT_TOKEN = str(os.getenv("BOT_TOKEN", None))
 GUILD_ID = "1430610783049355438"
 
+
 def get_crime_nome(crime_id):
     """
     Função auxiliar para encontrar o nome completo do crime
@@ -28,21 +29,21 @@ def get_crime_nome(crime_id):
 def enviar_para_discord(dados_forms, resultado):
     """
     Função responsável por criar o payload e enviar para o Discord
-    """ 
+    """
     # Lista de crimes formatada
     lista_crimes = "\n".join([f"• {crime['nome']}" for crime in resultado['crimes']])
     if not lista_crimes:
         lista_crimes = "Nenhum crime selecionado."
-        
+
     # Informações do formulário
     detento = dados_forms.get("detento")
     id_detento = dados_forms.get("id_detento")
-    
+
     # -------------------------------------------------------------
     # Coleta dos oficiais e conversão para menção
     # -------------------------------------------------------------
     oficiais_brutos = [dados_forms.get(f"oficial{i}") for i in range(1, 9) if dados_forms.get(f"oficial{i}")]
-    
+
     oficiais_mencoes = []
     for oficial_bruto in oficiais_brutos:
         discord_id = extrair_id_discord(oficial_bruto)
@@ -52,15 +53,23 @@ def enviar_para_discord(dados_forms, resultado):
         else:
             # Se não conseguiu extrair o ID (caso o valor seja 'Selecione'), usa o texto bruto
             oficiais_mencoes.append(oficial_bruto)
-    
+
     oficiais_para_webhook = oficiais_mencoes
     # -------------------------------------------------------------
-    
+
     itens = dados_forms.get("itens")
     dinheiro = dados_forms.get("dinheiro")
     advogado_nome = dados_forms.get("advogado_nome")
     observacoes = dados_forms.get("observacoes")
     
+    # -------------------------------------------------------------
+    # Coleta dos atenuantes para exibição
+    # -------------------------------------------------------------
+    advogado_presente = "Sim" if dados_forms.get("advogado") else "Não"
+    confessou = "Sim" if dados_forms.get("reu_confesso") else "Não"
+    primario = "Sim" if dados_forms.get("reu_primario") else "Não"
+    # -------------------------------------------------------------
+
     # -------------------------------------------------------------
     # MUDANÇA: Formatação da fiança para o Discord
     # -------------------------------------------------------------
@@ -84,7 +93,6 @@ def enviar_para_discord(dados_forms, resultado):
                 "name": "⚖️ Resultado da Penal",
                 "value": (
                     f"**Pena Total:** {resultado['pena_total']} meses\n"
-                    # MUDANÇA: Voltamos a usar o 'resultado' e formatamos
                     f"**Multa:** R$ {resultado['multa']}\n"
                     f"**Fiança:** {fianca_display}"
                 ),
@@ -95,6 +103,19 @@ def enviar_para_discord(dados_forms, resultado):
                 "value": observacoes if observacoes else "Nenhuma.",
                 "inline": True
             },
+            # -------------------------------------------------------------
+            # NOVO CAMPO DE ATENUANTES
+            # -------------------------------------------------------------
+            {
+                "name": "📉 Atenuantes Aplicados",
+                "value": (
+                    f"**Advogado Presente:** {advogado_presente}\n"
+                    f"**Réu Confesso:** {confessou}\n"
+                    f"**Réu Primário:** {primario}"
+                ),
+                "inline": False # Ocupa a largura inteira
+            },
+            # -------------------------------------------------------------
             {
                 "name": "👮 Oficiais Envolvidos",
                 "value": "\n".join(oficiais_para_webhook) if oficiais_para_webhook else "Nenhum oficial registrado.",
@@ -115,7 +136,7 @@ def enviar_para_discord(dados_forms, resultado):
         },
         "timestamp": datetime.datetime.now().isoformat()
     }
-    
+
     # Monta o payload final
     payload = {
         "username": "Calculadora Penal",
@@ -125,11 +146,11 @@ def enviar_para_discord(dados_forms, resultado):
     # envia a requisição para o DC
     try:
         response = requests.post(
-            DISCORD_WEBHOOK_URL, 
-            json=payload, 
+            DISCORD_WEBHOOK_URL,
+            json=payload,
             headers={'Content-Type': 'application/json'}
         )
-        response.raise_for_status() # Lança uma exceção para erros HTTP
+        response.raise_for_status()  # Lança uma exceção para erros HTTP
         print("Webhook enviado com sucesso para o Discord.")
         return True
     except requests.exceptions.RequestException as e:
@@ -146,18 +167,18 @@ def buscar_oficiais_discord():
         return []
 
     headers = {
-        "Authorization": f"Bot {BOT_TOKEN}" 
+        "Authorization": f"Bot {BOT_TOKEN}"
     }
     url = f"https://discord.com/api/v10/guilds/{GUILD_ID}/members?limit=1000"
 
     try:
         response = requests.get(url, headers=headers)
-        response.raise_for_status() 
+        response.raise_for_status()
         membros = response.json()
 
         lista_oficiais = []
         for m in membros:
-            nome_display = m.get('nick') or m['user']['username'] 
+            nome_display = m.get('nick') or m['user']['username']
             discord_id = m['user']['id']
             lista_oficiais.append((nome_display, f"{nome_display} (ID: {discord_id})"))
 
@@ -174,7 +195,7 @@ def extrair_id_discord(texto):
     """
     match = re.search(r'ID:\s*(\d+)', texto)
     if match:
-        return match.group(1) 
+        return match.group(1)
     return None
 
 
@@ -182,11 +203,11 @@ def extrair_id_discord(texto):
 def index():
     resultado = None
     crimes_selecionados = []
-    
+
     if request.method == "POST":
-        
-        dados_forms = request.form 
-        
+
+        dados_forms = request.form
+
         crimes_ids = dados_forms.getlist("crimes")
         advogado_atenuante = dados_forms.get("advogado")
         reu_primario = dados_forms.get("reu_primario")
@@ -204,15 +225,15 @@ def index():
             for crime in categoria:
                 if crime["id"] in crimes_ids:
                     crimes_selecionados.append(crime)
-                    
+
                     pena_base += crime["pena"]
-                    multa_base += crime.get("multa", 0) # Soma a multa do crime
-                    
+                    multa_base += crime.get("multa", 0)  # Soma a multa do crime
+
                     if crime.get("inafiancavel", False):
                         is_inafiancavel = True
                     else:
-                        fianca_base += crime.get("fianca", 0) # Soma a fiança
-        
+                        fianca_base += crime.get("fianca", 0)  # Soma a fiança
+
         # Aplicar atenuantes SOMENTE à pena
         pena_com_atenuantes = pena_base
         if advogado_atenuante:
@@ -223,34 +244,29 @@ def index():
             pena_com_atenuantes *= 0.85
 
         pena_total_final = round(pena_com_atenuantes)
-        
+
         # Define a fiança final
         fianca_calculada = "Inafiançável" if is_inafiancavel else round(fianca_base)
-            
+
         resultado = {
             "crimes": crimes_selecionados,
             "pena_total": pena_total_final,
-            "multa": round(multa_base), # Usa a multa base somada
+            "multa": round(multa_base),  # Usa a multa base somada
             "fianca": fianca_calculada  # Usa a fiança base somada ou "Inafiançável"
         }
         # -------------------------------------------------------------
-        
+
         if enviar_para_discord(dados_forms, resultado):
-            return redirect(url_for('index')) 
+            return redirect(url_for('index'))
         else:
-            pass
-    
+            pass # Idealmente, aqui deveria haver um feedback para o usuário
+
     oficiais_disponiveis = buscar_oficiais_discord()
 
-    return render_template("index.html", 
-                           crimes=CRIMES, 
-                           resultado=resultado, 
+    return render_template("index.html",
+                           crimes=CRIMES,
+                           resultado=resultado,
                            oficiais=oficiais_disponiveis)
-
-@app.route("/sucesso")
-def sucesso_pagina():
-    return "<h1>Penal Salva!</h1><p>Os dados da penal foram calculados e enviados para o canal do Discord.</p><a href='/'>Voltar</a>"
-
 
 if __name__ == "__main__":
     app.run(debug=True)
